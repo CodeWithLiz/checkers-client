@@ -1,0 +1,9 @@
+CheckersPiece.class
+CheckersPiece$Color.class
+Client.class
+GuiClient.class
+GameController.class
+CheckersBoard.class
+Message.class
+GuiClient$1.class
+TestBoard.class
