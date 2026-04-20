@@ -245,10 +245,66 @@ public class GuiClient extends Application {
 		return new Scene(clientBox, 400, 700);
 	}
 	public void switchToGameScene() {
+
+		// player 1 card
+		Label p1Color = new Label("Red");
+		p1Color.setMaxWidth(Double.MAX_VALUE);
+		p1Color.setAlignment(javafx.geometry.Pos.CENTER);
+
+		Label p1Name = new Label(currentUsername);
+		p1Name.setStyle("-fx-font-size: 24px; -fx-font-weight: bold;");
+		p1Name.setMaxWidth(Double.MAX_VALUE);
+		p1Name.setAlignment(javafx.geometry.Pos.CENTER);
+
+		Label p1Role = new Label("Player one");
+		p1Role.setMaxWidth(Double.MAX_VALUE);
+		p1Role.setAlignment(javafx.geometry.Pos.CENTER);
+
+		Label p1Score = new Label("0");
+		p1Score.setMaxWidth(Double.MAX_VALUE);
+		p1Score.setAlignment(javafx.geometry.Pos.CENTER);
+
+
+		Label p1Turn = new Label("Your Turn");
+		p1Turn.setStyle("-fx-background-color: #F5D87A; -fx-background-radius: 20; -fx-padding: 5 15;");
+		p1Turn.setMaxWidth(Double.MAX_VALUE);
+		p1Turn.setAlignment(javafx.geometry.Pos.CENTER);
+
+		VBox player1Card = new VBox(5, p1Color, p1Name, p1Role, p1Score, p1Turn);
+		player1Card.setStyle("-fx-padding: 20; -fx-background-color: #F5EFE6; -fx-border-color: #C4A882; -fx-border-radius: 10; -fx-background-radius: 10;");
+		player1Card.setAlignment(javafx.geometry.Pos.CENTER);
+
+
+// player 2 card
+		Label p2Color = new Label("Blue");
+		p2Color.setMaxWidth(Double.MAX_VALUE);
+		p2Color.setAlignment(javafx.geometry.Pos.CENTER);
+
+		Label p2Role = new Label("Player two");
+		p2Role.setMaxWidth(Double.MAX_VALUE);
+		p2Role.setAlignment(javafx.geometry.Pos.CENTER);
+
+		Label p2Score = new Label("0");
+		p2Score.setMaxWidth(Double.MAX_VALUE);
+		p2Score.setAlignment(javafx.geometry.Pos.CENTER);
+
+		Label p2Turn = new Label("Your Turn");
+		p2Turn.setStyle("-fx-background-color: #F5D87A; -fx-background-radius: 20; -fx-padding: 5 15;");
+		p2Turn.setMaxWidth(Double.MAX_VALUE);
+		p2Turn.setAlignment(javafx.geometry.Pos.CENTER);
+		p2Turn.setVisible(false); // red goes first
+
+		VBox player2Card = new VBox(5, p2Color, p2Role, p2Score, p2Turn);
+		player2Card.setStyle("-fx-padding: 20; -fx-background-color: #F5EFE6; -fx-border-color: #C4A882; -fx-border-radius: 10; -fx-background-radius: 10;");
+		player2Card.setAlignment(javafx.geometry.Pos.CENTER);
+
+
+
 		CheckersBoard board = new CheckersBoard();
 		gameController = new GameController(board, clientConnection, currentUsername, this);
-		board.setGameController(gameController);
-		board.redrawBoard();
+		board.setGameController(gameController);  // set BEFORE redraw
+		board.redrawBoard();                       // now listeners have valid controller
+		gameController.setTurnLabels(p1Turn, p2Turn); // set AFTER controller is ready
 
 		// top bar
 		Label title = new Label("Checkers Game");
@@ -315,44 +371,9 @@ public class GuiClient extends Application {
 		topBar.setStyle("-fx-padding: 10; -fx-background-color: #C4A882;");
 
 
-		// player 1 card
-		Label p1Color = new Label("Red");
-		p1Color.setMaxWidth(Double.MAX_VALUE);
-		p1Color.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p1Name = new Label(currentUsername);
-		p1Name.setStyle("-fx-font-size: 24px; -fx-font-weight: bold;");
-		p1Name.setMaxWidth(Double.MAX_VALUE);
-		p1Name.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p1Role = new Label("Player one");
-		p1Role.setMaxWidth(Double.MAX_VALUE);
-		p1Role.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p1Score = new Label("0");
-		p1Score.setMaxWidth(Double.MAX_VALUE);
-		p1Score.setAlignment(javafx.geometry.Pos.CENTER);
-		VBox player1Card = new VBox(5, p1Color, p1Name, p1Role, p1Score);
-		player1Card.setStyle("-fx-padding: 20; -fx-background-color: #F5EFE6; -fx-border-color: #C4A882; -fx-border-radius: 10; -fx-background-radius: 10;");
-		player1Card.setAlignment(javafx.geometry.Pos.CENTER);
 
 
-		// player 2 card
-		Label p2Color = new Label("Blue");
-		p2Color.setMaxWidth(Double.MAX_VALUE);
-		p2Color.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p2Role = new Label("Player two");
-		p2Role.setMaxWidth(Double.MAX_VALUE);
-		p2Role.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p2Score = new Label("0");
-		p2Score.setMaxWidth(Double.MAX_VALUE);
-		p2Score.setAlignment(javafx.geometry.Pos.CENTER);
-		VBox player2Card = new VBox(5, p2Color, p2Role, p2Score);
-		player2Card.setStyle("-fx-padding: 20; -fx-background-color: #F5EFE6; -fx-border-color: #C4A882; -fx-border-radius: 10; -fx-background-radius: 10;");
-		player2Card.setAlignment(javafx.geometry.Pos.CENTER);
-
+		//left Panel player track
 		VBox leftPanel = new VBox(20, player1Card, player2Card);
 		leftPanel.setStyle("-fx-padding: 20; -fx-min-width: 150;");
 		leftPanel.setAlignment(javafx.geometry.Pos.TOP_CENTER);
@@ -388,6 +409,13 @@ public class GuiClient extends Application {
 		Button newGameBtn = new Button("New Game");
 		undoBtn.setStyle("-fx-background-color: #F4A7B9; -fx-background-radius: 8; -fx-padding: 10 40;");
 		newGameBtn.setStyle("-fx-background-color: #A8D5A2; -fx-background-radius: 8; -fx-padding: 10 40;");
+
+		undoBtn.setOnAction(e -> {
+			if (gameController != null) gameController.undoMove();
+		});
+
+		newGameBtn.setOnAction(e -> switchToGameScene());
+
 
 		HBox bottomBar = new HBox(15, undoBtn, newGameBtn);
 		bottomBar.setStyle(

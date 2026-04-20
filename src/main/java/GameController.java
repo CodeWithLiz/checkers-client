@@ -1,6 +1,16 @@
+import javafx.scene.control.Label;
+
+import java.util.Stack;
+
+
+
 public class GameController {
     private int selectedRow = -1;
     private int selectedCol = -1;
+
+    // Add this field at the top of the class:
+    private Stack<CheckersPiece[][]> history = new Stack<>();
+    private Stack<Boolean> turnHistory = new Stack<>();
 
     private CheckersBoard checkersBoard;        // so it can update the visual
     private CheckersPiece[][] pieces;   // so it can check piece positions
@@ -10,6 +20,11 @@ public class GameController {
     private Client clientConnection;
     private String currentUsername;
     private GuiClient guiClient;
+
+
+
+    private Label p1TurnLabel;
+    private Label p2TurnLabel;
     //construtor
     public GameController(CheckersBoard checkersBoard, Client clientConnection, String currentUsername, GuiClient guiClient) {
         this.checkersBoard = checkersBoard;
@@ -24,9 +39,6 @@ public class GameController {
 
     public void handlesClick(int row, int col){
         //if none is selected
-        System.out.println("clicked row: " + row + " col: " + col);
-        System.out.println("selectedRow: " + selectedRow + " selectedCol: " + selectedCol);
-        System.out.println("redTurn: " + redTurn);
 
         if(selectedRow == -1) {
 
@@ -52,6 +64,7 @@ public class GameController {
                     // then move pieces
                     movePiece(selectedRow,selectedCol,row,col);
                     redTurn = !redTurn; //switch turns
+                    updateTurnLabels();
                 }
                 selectedCol = -1;
                 selectedRow = -1;
@@ -107,7 +120,27 @@ public class GameController {
         //otherwise retur
         return false;
     }
+    private void saveState() {
+        CheckersPiece[][] copy = new CheckersPiece[SIZE][SIZE];
+        for (int r = 0; r < SIZE; r++)
+            for (int c = 0; c < SIZE; c++)
+                copy[r][c] = pieces[r][c]; // pieces are immutable, shallow copy is fine
+        history.push(copy);
+        turnHistory.push(redTurn);
+    }
+
+    public void undoMove() {
+        if (history.isEmpty()) return;
+        CheckersPiece[][] prev = history.pop();
+        redTurn = turnHistory.pop();
+        for (int r = 0; r < SIZE; r++)
+            for (int c = 0; c < SIZE; c++)
+                pieces[r][c] = prev[r][c];
+        checkersBoard.redrawBoard();
+    }
+
     private void movePiece(int fromRow, int fromCol, int toRow, int toCol){
+        saveState();
         //  // step 1 - move the piece to the new spot
         pieces[toRow][toCol] = pieces[fromRow][fromCol];
 
@@ -162,6 +195,16 @@ public class GameController {
     public void applyOpponentMove(int fromRow, int fromCol, int toRow, int toCol) {
         movePiece(fromRow, fromCol, toRow, toCol);
         redTurn = !redTurn; // switch turns after opponent moves
+    }
+
+    public void setTurnLabels(Label p1, Label p2) {
+        this.p1TurnLabel = p1;
+        this.p2TurnLabel = p2;
+    }
+
+    private void updateTurnLabels() {
+        if (p1TurnLabel != null) p1TurnLabel.setVisible(redTurn);
+        if (p2TurnLabel != null) p2TurnLabel.setVisible(!redTurn);
     }
 
 
