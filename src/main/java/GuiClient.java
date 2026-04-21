@@ -1,443 +1,424 @@
-import java.util.HashMap;
-import java.util.ArrayList;
 
 import javafx.application.Application;
 import javafx.application.Platform;
-import javafx.event.EventHandler;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
+import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
-import javafx.stage.WindowEvent;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.paint.Color;
 
 public class GuiClient extends Application {
 
-	TextField c1;
-	Button b1;
+	Client clientConnection;
+	String currentUsername;
+	String myColor;
+	String opponentName;
+	GameController gameController;
+	Stage primaryStage;
+	ChatPanel chatPanel;
 
 	TextField usernameField;
 	Button joinButton;
+	ListView<String> globalChatList = new ListView<>();
+	Label turnLabel;
+	Label opponentTurnLabel;
 
-	HashMap<String, Scene> sceneMap;
-	VBox clientBox;
-	Client clientConnection;
-
-	String currentUsername;
-
-	ListView<String> listItems2;
-	ListView<String> usersList;
-
-	TextField groupNameField;
-	Button createGroupButton;
-	ListView<String> groupsList;
-	Stage primaryStage;
-	Button testGameButton;//
-	GameController gameController;// add this line
-
-
-	public static void main(String[] args) {
-		launch(args);
-	}
+	public static void main(String[] args) { launch(args); }
 
 	@Override
-
-	public void start(Stage primaryStage) throws Exception {
-
-		listItems2 = new ListView<>();
-		usersList = new ListView<>();
-		groupsList = new ListView<>();
+	public void start(Stage primaryStage) {
 		this.primaryStage = primaryStage;
-
-
-		testGameButton = new Button("Test Game");
-		testGameButton.setOnAction(e -> switchToGameScene());
-
-		usersList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-
-		groupNameField = new TextField();
-		groupNameField.setPromptText("Enter group name");
-
-		createGroupButton = new Button("Create Group");
-		try {
-		clientConnection = new Client(data -> {
-			Platform.runLater(() -> {
-				if (data instanceof Message) {
-					Message msg = (Message) data;
-
-					if (msg.getType().equals("username_response")) {
-						listItems2.getItems().add(msg.getText());
-
-						if (msg.isSuccess()) {
-							currentUsername = usernameField.getText();
-							usernameField.setDisable(true);
-							joinButton.setDisable(true);
-						}
-					}
-					else if (msg.getType().equals("chat_all")) {
-						listItems2.getItems().add("[All] " + msg.getSender() + ": " + msg.getText());
-					}
-					else if (msg.getType().equals("chat_private")) {
-						listItems2.getItems().add("[Private] " + msg.getSender() + ": " + msg.getText());
-					}
-					else if (msg.getType().equals("server_notice")) {
-						listItems2.getItems().add(msg.getText());
-
-					}
-					else if (msg.getType().equals("user_list")) {
-						usersList.getItems().clear();
-						usersList.getItems().addAll(msg.getUsers());
-					}else if (msg.getType().equals("move")) {
-						// opponent made a move, update our board
-						gameController.applyOpponentMove(
-								msg.getFromRow(), msg.getFromCol(),
-								msg.getToRow(), msg.getToCol()
-						);
-					}
-
-					else if (msg.getType().equals("group_created")) {
-						listItems2.getItems().add("Group created: " + msg.getGroup());
-						if (!groupsList.getItems().contains(msg.getGroup())) {
-							groupsList.getItems().add(msg.getGroup());
-						}
-						//if two player matched match then switch to gamesence
-					}else if (msg.getType().equals("game_start")) {
-						switchToGameScene();
-					}
-					else if (msg.getType().equals("chat_group")) {
-						listItems2.getItems().add("[Group " + msg.getGroup() + "] " + msg.getSender() + ": " + msg.getText());
-					}
-					else if (msg.getType().equals("error")) {
-						listItems2.getItems().add(msg.getText());
-					}
-					else {
-						listItems2.getItems().add(msg.toString());
-					}
-				} else {
-					listItems2.getItems().add(data.toString());
-				}
-			});
-		});
-
-
-
-		clientConnection.start();
-	} catch(Exception e) {
-		System.out.println("No server, continuing without network");
-	}
-
-		c1 = new TextField();
-		b1 = new Button("Send");
+		setupNetworkConnection();
 
 		usernameField = new TextField();
 		usernameField.setPromptText("Enter username");
-
 		joinButton = new Button("Join");
 		joinButton.setOnAction(e -> {
-			if (usernameField.getText().trim().isEmpty()) {
-				listItems2.getItems().add("Enter a username.");
-				return;
-			}
-
-			Message msg = new Message("set_username");
-			msg.setSender(usernameField.getText().trim());
-			clientConnection.send(msg);
-		});
-
-		createGroupButton.setOnAction(e -> {
-			if (currentUsername == null || currentUsername.isEmpty()) {
-				listItems2.getItems().add("Pick a username first.");
-				return;
-			}
-
-			String groupName = groupNameField.getText().trim();
-			if (groupName.isEmpty()) {
-				listItems2.getItems().add("Enter a group name please.");
-				return;
-			}
-
-			ArrayList<String> selectedUsers =
-					new ArrayList<>(usersList.getSelectionModel().getSelectedItems());
-
-			if (!selectedUsers.contains(currentUsername)) {
-				selectedUsers.add(currentUsername);
-			}
-
-			Message msg = new Message("group_create");
-			msg.setSender(currentUsername);
-			msg.setGroupName(groupName);
-			msg.setUsers(selectedUsers);
-
-			clientConnection.send(msg);
-			groupNameField.clear();
-		});
-
-		b1.setOnAction(e -> {
-			if (currentUsername == null || currentUsername.isEmpty()) {
-				listItems2.getItems().add("Pick a username first.");
-				return;
-			}
-
-			if (c1.getText().trim().isEmpty()) {
-				return;
-			}
-
-			String selectedUser = usersList.getSelectionModel().getSelectedItem();
-			String selectedGroup = groupsList.getSelectionModel().getSelectedItem();
-
-			Message msg;
-
-			if (selectedGroup != null) {
-				msg = new Message("chat_group");
-				msg.setGroupName(selectedGroup);
-			}
-			else if (selectedUser != null && !selectedUser.equals(currentUsername)) {
-				msg = new Message("chat_private");
-				msg.setRecipient(selectedUser);
-			}
-			else {
-				msg = new Message("chat_all");
-			}
-
-			msg.setSender(currentUsername);
-			msg.setText(c1.getText());
-
-			clientConnection.send(msg);
-			c1.clear();
-		});
-
-		sceneMap = new HashMap<>();
-		sceneMap.put("client", createClientGui());
-
-
-
-		primaryStage.setOnCloseRequest(new EventHandler<WindowEvent>() {
-			@Override
-			public void handle(WindowEvent t) {
-				Platform.exit();
-				System.exit(0);
+			if (!usernameField.getText().trim().isEmpty()) {
+				currentUsername = usernameField.getText().trim();
+				Message msg = new Message("set_username");
+				msg.setSender(currentUsername);
+				clientConnection.send(msg);
 			}
 		});
 
-		switchToGameScene();
-		primaryStage.setTitle("Checkers");
+		primaryStage.setScene(new Scene(createInitialLoginGui(), 400, 700));
+		primaryStage.setTitle("Checkers - UIC CS 342");
 		primaryStage.show();
-	}
 
-	public Scene createClientGui() {
-		clientBox = new VBox(10,
-				testGameButton,
-				usernameField,
-				joinButton,
-
-				usersList,
-				groupNameField,
-				createGroupButton,
-				groupsList,
-				c1,
-				b1,
-				listItems2);
-
-		clientBox.setStyle("-fx-background-color: blue;" + "-fx-font-family: 'serif';");
-		return new Scene(clientBox, 400, 700);
-	}
-	public void switchToGameScene() {
-		CheckersBoard board = new CheckersBoard();
-		gameController = new GameController(board, clientConnection, currentUsername, this);
-		board.setGameController(gameController);
-		board.redrawBoard();
-
-		// top bar
-		Label title = new Label("Checkers Game");
-		title.setStyle("-fx-font-size: 24px; -fx-font-weight:  bold; -fx-text-fill: white;");
-		Button addFriends = new Button("Add Friends");
-		Button menuBtn = new Button("Menu");
-		Button howToPlay = new Button("How to Play");
-
-		howToPlay.setOnAction(e -> {
-			Stage popup = new Stage();
-			popup.setTitle("How to Play");
-			Label header = new Label("How to Play");
-			header.setStyle("-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: white;");
-			header.setMaxWidth(Double.MAX_VALUE);
-			header.setAlignment(javafx.geometry.Pos.CENTER);
-			HBox headerBar = new HBox(header);
-			headerBar.setStyle("-fx-background-color: #C4A882; -fx-padding: 15;");
-			headerBar.setAlignment(javafx.geometry.Pos.CENTER);
-
-
-			Label rules = new Label(
-					"The rules\n\n" +
-							"1. The two players alternate turns and can only move their own pieces\n" +
-							"2. The dark squares are the only ones that may be occupied on the board. " +
-							"The light squares must remain empty\n" +
-							"3. Each turn involves the moving of one piece, which can consist of a piece \n" +
-							" moving forward to a diagonally " +
-							"adjacent square that is unoccupied," +
-							" or jumping toward over an occupied diagonally adjacent square. provided that the square\n" +
-							" beyond is alsó empty.\n" +
-							"4. If a player lumos over their opponent's piece, they have successfully captured that piece and " +
-							"it is removed from the game.\n" +
-							"5. Each piece is initially referred to as a man, but if it reaches the furthest side of the board it becomes a\n" +
-							"King. When this happends the player stacks an\n" +
-							"additional piece on too of the original to signify the\n" +
-							"6. Men may only move forward, but kings can move diagonally forwards as well as backwards.\n" +
-							"7. Multiple pieces mabe lumped bv both men and kings provided that there are successive" +
-							" unoccupied squares beyond each piece that is jumped"
-			);
-			rules.setStyle("-fx-font-size: 14px; -fx-padding: 20;");
-
-			Button closeBtn = new Button("Got it!");
-			closeBtn.setOnAction(close -> popup.close());
-			closeBtn.setStyle("-fx-background-color: #C4A882; -fx-padding: 8 20;");
-
-			VBox popupBox = new VBox(15, headerBar, rules, closeBtn);
-			popupBox.setStyle(" -fx-alignment: center;");
-			popupBox.setAlignment(Pos.TOP_CENTER);
-			popupBox.setStyle("-fx-background-color: #EDE0D0;");
-
-			Scene popupScene = new Scene(popupBox, 600, 500);
-			popup.setScene(popupScene);
-			popup.show();
-		});
-
-
-// /this pushes title to center
-		HBox topBar = new HBox();
-		HBox.setHgrow(title, javafx.scene.layout.Priority.ALWAYS);
-		title.setMaxWidth(Double.MAX_VALUE);
-		title.setAlignment(javafx.geometry.Pos.CENTER);
-
-		topBar.getChildren().addAll(title, addFriends, menuBtn, howToPlay);
-		topBar.setStyle("-fx-padding: 10; -fx-background-color: #C4A882;");
-
-
-		// player 1 card
-		Label p1Color = new Label("Red");
-		p1Color.setMaxWidth(Double.MAX_VALUE);
-		p1Color.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p1Name = new Label(currentUsername);
-		p1Name.setStyle("-fx-font-size: 24px; -fx-font-weight: bold;");
-		p1Name.setMaxWidth(Double.MAX_VALUE);
-		p1Name.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p1Role = new Label("Player one");
-		p1Role.setMaxWidth(Double.MAX_VALUE);
-		p1Role.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p1Score = new Label("0");
-		p1Score.setMaxWidth(Double.MAX_VALUE);
-		p1Score.setAlignment(javafx.geometry.Pos.CENTER);
-		VBox player1Card = new VBox(5, p1Color, p1Name, p1Role, p1Score);
-		player1Card.setStyle("-fx-padding: 20; -fx-background-color: #F5EFE6; -fx-border-color: #C4A882; -fx-border-radius: 10; -fx-background-radius: 10;");
-		player1Card.setAlignment(javafx.geometry.Pos.CENTER);
-
-
-		// player 2 card
-		Label p2Color = new Label("Blue");
-		p2Color.setMaxWidth(Double.MAX_VALUE);
-		p2Color.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p2Role = new Label("Player two");
-		p2Role.setMaxWidth(Double.MAX_VALUE);
-		p2Role.setAlignment(javafx.geometry.Pos.CENTER);
-
-		Label p2Score = new Label("0");
-		p2Score.setMaxWidth(Double.MAX_VALUE);
-		p2Score.setAlignment(javafx.geometry.Pos.CENTER);
-		VBox player2Card = new VBox(5, p2Color, p2Role, p2Score);
-		player2Card.setStyle("-fx-padding: 20; -fx-background-color: #F5EFE6; -fx-border-color: #C4A882; -fx-border-radius: 10; -fx-background-radius: 10;");
-		player2Card.setAlignment(javafx.geometry.Pos.CENTER);
-
-		VBox leftPanel = new VBox(20, player1Card, player2Card);
-		leftPanel.setStyle("-fx-padding: 20; -fx-min-width: 150;");
-		leftPanel.setAlignment(javafx.geometry.Pos.TOP_CENTER);
-
-
-		// right panel - chat
-		ListView<String> chatLog = new ListView<>();
-		chatLog.setStyle("-fx-background-color: #F5EFE6; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0;");
-
-		TextField chatField = new TextField();
-		chatField.setPromptText("Send a Message");
-		chatField.setMaxWidth(Double.MAX_VALUE);
-		Button sendChat = new Button("→");
-		HBox chatInput = new HBox(5, chatField, sendChat);
-		chatInput.setStyle("-fx-padding: 10;");
-
-
-		Label headerGC = new Label("Group Chat");
-		headerGC.setStyle("-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: white;");
-		headerGC.setMaxWidth(Double.MAX_VALUE);
-		headerGC.setAlignment(javafx.geometry.Pos.CENTER);
-
-		HBox headerBar = new HBox(headerGC);
-		headerBar.setStyle("-fx-background-color: #C4A882; -fx-padding: 15;");
-		headerBar.setAlignment(javafx.geometry.Pos.CENTER);
-
-// put chat panel together
-		VBox rightPanel = new VBox(0, headerBar, chatLog, chatInput);
-		rightPanel.setStyle("-fx-background-color: #F5EFE6; -fx-border-color: #C4A882; -fx-min-width: 250;-fx-border-color: transparent;");
-		VBox.setVgrow(chatLog, javafx.scene.layout.Priority.ALWAYS);
-		// bottom buttons
-		Button undoBtn = new Button("Undo Move");
-		Button newGameBtn = new Button("New Game");
-		undoBtn.setStyle("-fx-background-color: #F4A7B9; -fx-background-radius: 8; -fx-padding: 10 40;");
-		newGameBtn.setStyle("-fx-background-color: #A8D5A2; -fx-background-radius: 8; -fx-padding: 10 40;");
-
-		HBox bottomBar = new HBox(15, undoBtn, newGameBtn);
-		bottomBar.setStyle(
-				"-fx-padding: 15 30;" +
-						"-fx-background-color: #F5D5B8;" +
-						"-fx-background-radius: 50;" +
-						"-fx-alignment: center;"
-		);
-		bottomBar.setAlignment(javafx.geometry.Pos.CENTER);
-
-		VBox bottomPanel = new VBox(bottomBar);
-		bottomPanel.setStyle("-fx-padding: 5;");
-		bottomPanel.setMaxHeight(70);
-		bottomPanel.setMaxWidth(Double.MAX_VALUE);
-
-		bottomPanel.setAlignment(javafx.geometry.Pos.CENTER);
-		BorderPane.setAlignment(bottomPanel, javafx.geometry.Pos.CENTER);
-
-
-		BorderPane layout = new BorderPane();
-		layout.setTop(topBar);
-		layout.setLeft(leftPanel);
-
-
-		StackPane centerPane = new StackPane(board);
-		centerPane.setAlignment(javafx.geometry.Pos.CENTER);
-		centerPane.setStyle("-fx-background-color: #EDE0D0;");
-		centerPane.setMaxWidth(Double.MAX_VALUE);
-		centerPane.setMaxHeight(Double.MAX_VALUE);
-		BorderPane.setAlignment(centerPane, javafx.geometry.Pos.CENTER);
-		layout.setCenter(centerPane);
-
-		layout.setRight(rightPanel);
-		layout.setBottom(bottomPanel);
-		layout.setStyle("-fx-background-color: #EDE0D0;");
-		Scene gameScene = new Scene(layout, 1100, 750);
-		primaryStage.setScene(gameScene);
-		primaryStage.show();
-	}
-	public void showEndScreen(String winner) {
-		Label winnerLabel = new Label(winner + " wins!");
-		Button playAgain = new Button("Play Again");
-		Button quit = new Button("Quit");
-
-		playAgain.setOnAction(e -> switchToGameScene());
-		quit.setOnAction(e -> {
+		primaryStage.setOnCloseRequest(t -> {
 			Platform.exit();
 			System.exit(0);
 		});
 	}
 
+	private void setupNetworkConnection() {
+		clientConnection = new Client(data -> {
+			Platform.runLater(() -> {
+				if (data instanceof Message) handleServerMessage((Message) data);
+			});
+		});
+		clientConnection.start();
+	}
 
+	private void handleServerMessage(Message msg) {
+		switch (msg.getType()) {
+			case "username_response":
+				if (msg.isSuccess()) {
+					usernameField.setDisable(true);
+					joinButton.setDisable(true);
+				}
+				break;
+			case "match_found":
+				myColor = msg.getText();
+				opponentName = msg.getOpponentName();
+				switchToLobbyScene(currentUsername, msg.getOpponentName(), myColor.equals("red"));
+				break;
+			case "begin_game_now":
+				switchToGameScene();
+				gameController.setMyColor(myColor);
+				gameController.setMyTurn(msg.isYourTurn());
+				updateTurnLabel(msg.isYourTurn());
+				break;
+			case "move":
+				if (gameController != null && !msg.getSender().equals(currentUsername)) {
+					gameController.applyOpponentMove(msg.getFromRow(), msg.getFromCol(), msg.getToRow(), msg.getToCol());
+				}
+				break;
+			case "your_turn":
+				if (gameController != null) gameController.setMyTurn(true);
+				updateTurnLabel(true);
+				break;
+			case "wait_turn":
+				if (gameController != null) gameController.setMyTurn(false);
+				updateTurnLabel(false);
+				break;
+			case "chat_all":
+				if (chatPanel != null) {
+					boolean isMe = msg.getSender().equals(currentUsername);
+					chatPanel.addMessage(msg.getSender(), msg.getText(), isMe);
+				}
+				break;
+		}
+	}
+
+	public VBox createInitialLoginGui() {
+		VBox box = new VBox(20, new Label("Login"), usernameField, joinButton, new Label("Global Chat"), globalChatList);
+		box.setStyle("-fx-background-color: #F5EDE4; -fx-padding: 30;");
+		return box;
+	}
+
+	public void switchToLobbyScene(String p1Name, String p2Name, boolean isRed) {
+		StackPane root = new StackPane();
+		root.setStyle("-fx-background-color: #F5EDE4;");
+
+		VBox card = new VBox(40);
+		card.setMaxSize(850, 650);
+		card.setAlignment(Pos.CENTER);
+		card.setStyle("-fx-background-color: white; -fx-background-radius: 40; " +
+				"-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.25), 12, 0, 12, 12);");
+
+		Label title = new Label("Checkers Game");
+		title.setStyle("-fx-font-family: 'Manrope'; -fx-font-weight: 800; -fx-font-size: 48; -fx-text-fill: #AE8367;");
+
+		HBox vs = new HBox(40, createPlayerBox(p1Name, "🎮", "#9F86F9"), new Label("vs"), createPlayerBox(p2Name, "👾", "#86A2F9"));
+		vs.setAlignment(Pos.CENTER);
+
+		Button startBtn = new Button("Start Game →");
+		startBtn.setStyle("-fx-background-color: #AE8367; -fx-text-fill: white; -fx-font-size: 24; -fx-background-radius: 40;");
+		startBtn.setPrefSize(300, 60);
+		startBtn.setOnAction(e -> {
+			Message m = new Message("player_ready");
+			m.setSender(currentUsername);
+			clientConnection.send(m);
+			startBtn.setDisable(true);
+			startBtn.setText("Waiting...");
+		});
+
+		card.getChildren().addAll(title, vs, startBtn);
+		root.getChildren().add(card);
+		primaryStage.setScene(new Scene(root, 1200, 800));
+	}
+
+	private VBox createPlayerBox(String name, String emoji, String color) {
+		VBox box = new VBox(15);
+		box.setAlignment(Pos.CENTER);
+		StackPane icon = new StackPane(new Label(emoji));
+		icon.setPrefSize(120, 120);
+		icon.setStyle("-fx-background-color: " + color + "; -fx-background-radius: 20;");
+		box.getChildren().addAll(icon, new Label(name));
+		return box;
+	}
+
+	public void switchToGameScene() {
+		CheckersBoard board = new CheckersBoard();
+		gameController = new GameController(board, clientConnection, currentUsername, this);
+		board.setGameController(gameController);
+		board.redrawBoard();
+		board.setMaxSize(300, 300);
+
+		BorderPane layout = new BorderPane();
+		layout.setStyle("-fx-background-color: #F5EDE4;");
+
+		// --- TOP BAR ---
+		HBox topBar = new HBox(30);
+		topBar.setAlignment(Pos.CENTER_LEFT);
+		topBar.setPrefHeight(70);
+		topBar.setStyle("-fx-background-color: #AE8367; -fx-padding: 0 30;");
+
+		Circle topAvatar = new Circle(22);
+		topAvatar.setFill(Color.web("#9F86F9"));
+		Label topName = new Label(currentUsername);
+		topName.setStyle("-fx-font-family: 'Manrope'; -fx-font-weight: 700; -fx-font-size: 20; -fx-text-fill: white;");
+		HBox leftUser = new HBox(10, topAvatar, topName);
+		leftUser.setAlignment(Pos.CENTER_LEFT);
+
+		Label title = new Label("Checkers Game");
+		title.setStyle("-fx-font-family: 'Manrope'; -fx-font-weight: 800; -fx-font-size: 36; -fx-text-fill: white;");
+
+		Region spacer1 = new Region(); HBox.setHgrow(spacer1, Priority.ALWAYS);
+		Region spacer2 = new Region(); HBox.setHgrow(spacer2, Priority.ALWAYS);
+
+		Button addFriendsBtn = createNavButton("Add Friends");
+		Button howToPlayBtn = createNavButton("How to Play");
+		Button menuBtn = createNavButton("Menu");
+
+		topBar.getChildren().addAll(leftUser, spacer1, title, spacer2, addFriendsBtn, howToPlayBtn, menuBtn);
+
+		// --- LEFT SIDE PANEL ---
+		VBox sidePanel = new VBox(10);
+		sidePanel.setPadding(new Insets(30, 10, 20, 10));
+		sidePanel.setMaxWidth(280);
+		sidePanel.setAlignment(Pos.TOP_CENTER);
+		sidePanel.getChildren().addAll(
+				createPlayerCard(currentUsername, "Player one", myColor.equals("red") ? "Red" : "Blue", "0", true),
+				createPlayerCard(opponentName, "Player two", myColor.equals("red") ? "Blue" : "Red", "0", false)
+		);
+
+		// --- CHAT PANEL ---
+		chatPanel = new ChatPanel();
+
+		VBox chatWrapper = new VBox(chatPanel);
+		chatWrapper.setAlignment(Pos.CENTER);
+		chatWrapper.setPadding(new Insets(20, 15, 20, 0));
+		VBox.setVgrow(chatWrapper, Priority.ALWAYS);
+		VBox.setVgrow(chatPanel, Priority.ALWAYS);
+		chatWrapper.setMaxHeight(Double.MAX_VALUE);
+
+		chatPanel.setMaxHeight(500);
+		chatPanel.setPrefHeight(500);
+
+		BorderPane.setAlignment(chatWrapper, Pos.CENTER_RIGHT);
+		BorderPane.setMargin(chatWrapper, new Insets(20, 15, 20, 0));
+		layout.setRight(chatWrapper);
+
+		chatPanel.getSendButton().setOnAction(e -> {
+			String msgText = chatPanel.getMessage();
+			if (!msgText.isEmpty()) {
+				Message m = new Message("chat_all");
+				m.setSender(currentUsername);
+				m.setText(msgText);
+				clientConnection.send(m);
+			}
+		});
+
+		// --- BOARD with padding ---
+		VBox boardWrapper = new VBox(board);
+		boardWrapper.setAlignment(Pos.CENTER);
+		boardWrapper.setPadding(new Insets(20, 20, 0, 20));
+		VBox.setVgrow(boardWrapper, Priority.ALWAYS);
+
+		// --- BOTTOM BUTTONS aligned under board ---
+		Button undoBtn = new Button("Undo Move");
+		undoBtn.setStyle(
+				"-fx-background-color: #F5C6C6;" +
+						"-fx-text-fill: #333;" +
+						"-fx-font-family: 'Manrope';" +
+						"-fx-font-size: 16;" +
+						"-fx-font-weight: 600;" +
+						"-fx-background-radius: 20;" +
+						"-fx-padding: 12 35;" +
+						"-fx-cursor: hand;"
+		);
+
+		Button newGameBtn = new Button("New Game");
+		newGameBtn.setStyle(
+				"-fx-background-color: #C6F5D0;" +
+						"-fx-text-fill: #333;" +
+						"-fx-font-family: 'Manrope';" +
+						"-fx-font-size: 16;" +
+						"-fx-font-weight: 600;" +
+						"-fx-background-radius: 20;" +
+						"-fx-padding: 12 35;" +
+						"-fx-cursor: hand;"
+		);
+
+		HBox bottomBar = new HBox(20, undoBtn, newGameBtn);
+		bottomBar.setAlignment(Pos.CENTER);
+		bottomBar.setPadding(new Insets(15));
+
+		// Board + buttons together in center
+		VBox centerSection = new VBox(0, boardWrapper, bottomBar);
+		centerSection.setAlignment(Pos.CENTER);
+		centerSection.setFillWidth(true);
+		HBox.setHgrow(centerSection, Priority.ALWAYS);
+
+		// --- TIMER LABEL ---
+		Label timerLabel = new Label("⏱ 00:00");
+		timerLabel.setStyle(
+				"-fx-font-family: 'Manrope';" +
+						"-fx-font-size: 20;" +
+						"-fx-font-weight: 700;" +
+						"-fx-text-fill: #333;"
+		);
+
+		// --- ASSEMBLE ---
+		layout.setTop(topBar);
+		layout.setLeft(sidePanel);
+		layout.setCenter(centerSection);
+		layout.setRight(chatWrapper);
+		layout.setBottom(null);
+
+		StackPane rootStack = new StackPane(layout, timerLabel);
+		StackPane.setAlignment(timerLabel, Pos.BOTTOM_LEFT);
+		StackPane.setMargin(timerLabel, new Insets(0, 0, 20, 20));
+
+		primaryStage.setScene(new Scene(rootStack, 1400, 850));
+		primaryStage.setMaximized(true);
+	}
+
+	private void updateTurnLabel(boolean isMyTurn) {
+		if (turnLabel != null) {
+			turnLabel.setVisible(isMyTurn);
+		}
+		if (opponentTurnLabel != null) {
+			opponentTurnLabel.setText("Opponent's Turn");
+			opponentTurnLabel.setStyle(
+					"-fx-font-family: 'Manrope';" +
+							"-fx-font-size: 14px;" +
+							"-fx-font-weight: 600;" +
+							"-fx-text-fill: #9E9E9E;" +
+							"-fx-background-color: #E0E0E0;" +
+							"-fx-border-color: #9E9E9E;" +
+							"-fx-border-width: 2;" +
+							"-fx-border-radius: 20;" +
+							"-fx-background-radius: 20;" +
+							"-fx-padding: 6 18;"
+			);
+			opponentTurnLabel.setVisible(!isMyTurn);
+		}
+	}
+
+	private VBox createPlayerCard(String name, String playerLabel, String color, String score, boolean isMyCard) {
+		Circle avatar = new Circle(35);
+		avatar.setFill(Color.web(color.equalsIgnoreCase("Red") ? "#9F86F9" : "#86A2F9"));
+
+		VBox content = new VBox(6);
+		content.setAlignment(Pos.CENTER);
+		content.setPrefWidth(220);
+		content.setMinWidth(220);
+		content.setPadding(new Insets(20, 15, 30, 15));
+		content.setStyle(
+				"-fx-background-color: #F5EDE4;" +
+						"-fx-border-color: #AE8367;" +
+						"-fx-border-width: 2;" +
+						"-fx-border-radius: 15;" +
+						"-fx-background-radius: 15;"
+		);
+
+		Label colorLabel = new Label(color);
+		colorLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 13px; -fx-text-fill: #000000;");
+		colorLabel.setMaxWidth(Double.MAX_VALUE);
+		colorLabel.setAlignment(Pos.CENTER_LEFT);
+
+		Label usernameLabel = new Label(name);
+		usernameLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 28px; -fx-font-weight: 700; -fx-text-fill: #000000;");
+
+		Label roleLabel = new Label(playerLabel);
+		roleLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 13px; -fx-text-fill: #000000;");
+
+		Label scoreLabel = new Label(score);
+		scoreLabel.setStyle("-fx-font-family: 'Manrope'; -fx-font-size: 26px; -fx-font-weight: 500; -fx-text-fill: #000000;");
+
+		content.getChildren().addAll(colorLabel, usernameLabel, roleLabel, scoreLabel);
+
+		Label badge = new Label(isMyCard ? "Your Turn" : "Opponent's Turn");
+		badge.setPrefWidth(160);
+		badge.setAlignment(Pos.CENTER);
+		badge.setStyle(
+				"-fx-font-family: 'Manrope';" +
+						"-fx-font-size: 14px;" +
+						"-fx-font-weight: 600;" +
+						"-fx-text-fill: #DFA916;" +
+						"-fx-background-color: #F9ECC7;" +
+						"-fx-border-color: #DFA916;" +
+						"-fx-border-width: 2;" +
+						"-fx-border-radius: 20;" +
+						"-fx-background-radius: 20;" +
+						"-fx-padding: 6 18;"
+		);
+		badge.setVisible(false);
+
+		if (isMyCard) {
+			turnLabel = badge;
+		} else {
+			opponentTurnLabel = badge;
+		}
+
+		StackPane stack = new StackPane();
+		StackPane.setAlignment(avatar, Pos.TOP_RIGHT);
+		StackPane.setMargin(avatar, new Insets(-15, -15, 0, 0));
+		StackPane.setAlignment(badge, Pos.BOTTOM_CENTER);
+		StackPane.setMargin(badge, new Insets(0, 0, -18, 0));
+
+		stack.getChildren().addAll(content, avatar, badge);
+		stack.setMinWidth(220);
+		stack.setMaxWidth(220);
+
+		VBox wrapper = new VBox(stack);
+		wrapper.setPadding(new Insets(15, 0, 25, 0));
+		return wrapper;
+	}
+
+	private Button createStyledBtn(String text) {
+		Button btn = new Button(text);
+		btn.setStyle("-fx-background-color: white; -fx-border-color: #AE8367; -fx-border-radius: 10;");
+		return btn;
+	}
+
+	public void showEndScreen(String winner) {
+		Label l = new Label(winner + " Wins!");
+		l.setStyle("-fx-font-size: 50;");
+		VBox v = new VBox(30, l, new Button("Quit"));
+		v.setAlignment(Pos.CENTER);
+		primaryStage.setScene(new Scene(v, 600, 400));
+	}
+
+	private Button createNavButton(String text) {
+		Button btn = new Button(text);
+		// Matching your CSS: background #FFFFFF, border #AE8367, radius 20px
+		btn.setStyle(
+				"-fx-background-color: white; " +
+						"-fx-text-fill: black; " +
+						"-fx-font-family: 'Manrope'; " +
+						"-fx-font-weight: 500; " +
+						"-fx-font-size: 18; " +
+						"-fx-background-radius: 20; " +
+						"-fx-border-color: #AE8367; " +
+						"-fx-border-radius: 20; " +
+						"-fx-border-width: 2; " +
+						"-fx-padding: 10 25; " +
+						"-fx-cursor: hand;"
+		);
+
+		// Hover effect to match "hover:bg-accent"
+		btn.setOnMouseEntered(e -> btn.setStyle(btn.getStyle() + "-fx-background-color: #F5EDE4;"));
+		btn.setOnMouseExited(e -> btn.setStyle(btn.getStyle() + "-fx-background-color: white;"));
+
+		return btn;
+	}
 }

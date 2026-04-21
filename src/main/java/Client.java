@@ -27,10 +27,15 @@ public class Client extends Thread{
 		try {
 		socketClient= new Socket("127.0.0.1",5555);
 	    out = new ObjectOutputStream(socketClient.getOutputStream());
+		out.flush();
+
 	    in = new ObjectInputStream(socketClient.getInputStream());
 	    socketClient.setTcpNoDelay(true);
 		}
-		catch(Exception e) {}
+		catch(Exception e) {
+			callback.accept("Could not connect to server.");
+			return;
+		}
 		
 		while(true) {
 			 
@@ -38,7 +43,10 @@ public class Client extends Thread{
 				Message message = (Message) in.readObject();
 			callback.accept(message);
 			}
-			catch(Exception e) {}
+			catch(Exception e) {
+				callback.accept("Disconnected from server.");
+				break;
+			}
 		}
 	
     }
@@ -47,6 +55,7 @@ public class Client extends Thread{
 		
 		try {
 			out.writeObject(data);
+			out.reset();
 		} catch (IOException e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();

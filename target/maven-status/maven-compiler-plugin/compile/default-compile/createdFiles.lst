@@ -2,8 +2,8 @@ CheckersPiece.class
 CheckersPiece$Color.class
 Client.class
 GuiClient.class
-GameController.class
 CheckersBoard.class
+GameController.class
 Message.class
-GuiClient$1.class
+ChatPanel.class
 TestBoard.class
